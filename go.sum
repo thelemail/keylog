@@ -206,8 +206,8 @@ github.com/stretchr/testify v1.5.1/go.mod h1:5W2xD1RspED5o8YsWQXVCued0rvSQ+mT+I5
 github.com/stretchr/testify v1.7.0/go.mod h1:6Fq8oRcR53rry900zMqJjRRixrwX3KX962/h/Wwjteg=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
-github.com/thelemail/trust v0.17.0 h1:deZR6JDSc24YfEwRTRuYHeygYXaa4hpXiB4acOUrQx0=
-github.com/thelemail/trust v0.17.0/go.mod h1:BtBXDnYpm+KBI+J83c9gJAaa9NIkculhRi3AYc+h8Tg=
+github.com/thelemail/trust v0.18.0 h1:JkH0v9WmeBomlVloYSt3vzSqOqKq2X2LprI+RALApaU=
+github.com/thelemail/trust v0.18.0/go.mod h1:BtBXDnYpm+KBI+J83c9gJAaa9NIkculhRi3AYc+h8Tg=
 github.com/transparency-dev/formats v0.1.1 h1:4bVHJc+KdBgpA1OJD1yjI+g0i5Z1graCppTMH8lWKJI=
 github.com/transparency-dev/formats v0.1.1/go.mod h1:qtZ8goRuJ8FTBG9c9+Bj0rn2rUG7eG/AUTkr+Aw3jFw=
 github.com/transparency-dev/merkle v0.0.2 h1:Q9nBoQcZcgPamMkGn7ghV8XiTZ/kRxn1yCG81+twTK4=
