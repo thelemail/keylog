@@ -15,7 +15,7 @@ var ErrProofsUnavailable = errors.New("entity: proof builder not available")
 
 const (
 	maxLabelBytes  = 512
-	maxRecordBytes = 8192
+	maxRecordBytes = 16 << 10
 )
 
 type Submission struct {
