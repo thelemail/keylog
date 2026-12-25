@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/thelemail/keylog/internal/entity"
+	"github.com/thelemail/keylog/internal/handler/http/auth"
 )
 
 type stubService struct {
@@ -26,16 +27,16 @@ func (s *stubService) Submit(_ context.Context, _ entity.Submission) (entity.Rec
 
 func (s *stubService) SweepPending(context.Context) (int, error) { return 0, nil }
 
-func (s *stubService) Proof(context.Context, int64) ([]byte, error) { return nil, nil }
+func (s *stubService) Proof(context.Context, int64, bool) ([]byte, error) { return nil, nil }
 
-func (s *stubService) History(context.Context, string) (entity.History, error) {
+func (s *stubService) History(context.Context, string, bool) (entity.History, error) {
 	return entity.History{}, entity.ErrEntryNotFound
 }
 
 func newTestServer(t *testing.T, svc *stubService, tokens []string) *httptest.Server {
 	t.Helper()
 	r := chi.NewRouter()
-	New(svc, tokens, 65536).Mount(r)
+	New(svc, auth.NewTokens(tokens), 65536).Mount(r)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return srv

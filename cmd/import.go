@@ -181,5 +181,6 @@ func toEntry(in importLine) (entity.Entry, error) {
 		Index:       &index,
 		SubmittedAt: includedAt,
 		IncludedAt:  &includedAt,
+		Restricted:  entity.RestrictedLabel(in.Label),
 	}, nil
 }

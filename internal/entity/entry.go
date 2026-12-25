@@ -2,6 +2,7 @@ package entity
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -17,6 +18,12 @@ const (
 	maxLabelBytes  = 512
 	maxRecordBytes = 16 << 10
 )
+
+const restrictedLabelPrefix = "account-state/"
+
+func RestrictedLabel(label string) bool {
+	return strings.HasPrefix(label, restrictedLabelPrefix)
+}
 
 type Submission struct {
 	Label    string
@@ -41,6 +48,7 @@ type Entry struct {
 	Index       *int64
 	SubmittedAt time.Time
 	IncludedAt  *time.Time
+	Restricted  bool
 }
 
 func (Entry) Validate() error { return nil }

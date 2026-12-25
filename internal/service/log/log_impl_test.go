@@ -279,7 +279,7 @@ func TestHistoryIsScopedToTheLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	history, err := svc.History(ctx, "vlad@thelemail.com")
+	history, err := svc.History(ctx, "vlad@thelemail.com", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestHistoryIsScopedToTheLabel(t *testing.T) {
 		t.Fatalf("history has %d entries, want 2", len(history.Entries))
 	}
 
-	if _, err := svc.History(ctx, "nobody@thelemail.com"); !errors.Is(err, entity.ErrEntryNotFound) {
+	if _, err := svc.History(ctx, "nobody@thelemail.com", false); !errors.Is(err, entity.ErrEntryNotFound) {
 		t.Fatalf("history for an unknown label returned %v, want ErrEntryNotFound", err)
 	}
 }
@@ -304,7 +304,7 @@ func TestProofCoversASubmittedEntry(t *testing.T) {
 	deadline := time.Now().Add(20 * time.Second)
 	var proof []byte
 	for {
-		proof, err = svc.Proof(ctx, receipt.Index)
+		proof, err = svc.Proof(ctx, receipt.Index, false)
 		if err == nil {
 			break
 		}
@@ -320,7 +320,41 @@ func TestProofCoversASubmittedEntry(t *testing.T) {
 		t.Fatalf("proof does not carry the tlog-proof header: %q", proof[:min(40, len(proof))])
 	}
 
-	if _, err := svc.Proof(ctx, 999); !errors.Is(err, repository.ErrEntryNotFound) {
+	if _, err := svc.Proof(ctx, 999, false); !errors.Is(err, repository.ErrEntryNotFound) {
 		t.Fatalf("proof for an unknown index returned %v, want ErrEntryNotFound", err)
+	}
+}
+
+func TestRestrictedEntriesNeedAuthorisation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	repo, svc := newTestService(t)
+
+	label := "account-state/5b6f1c34-7d0e-4c3a-9f61-2a1d3b6c8e90"
+	receipt, err := svc.Submit(ctx, entity.Submission{Label: label, Record: []byte(`{"v":1}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !repo.rows[0].Restricted {
+		t.Fatal("account state entry stored without the restriction")
+	}
+	if _, err := svc.History(ctx, label, false); !errors.Is(err, entity.ErrEntryNotFound) {
+		t.Fatalf("public history: %v", err)
+	}
+	if history, err := svc.History(ctx, label, true); err != nil || len(history.Entries) != 1 {
+		t.Fatalf("authorised history: %+v, %v", history, err)
+	}
+	for {
+		_, err = svc.Proof(ctx, receipt.Index, true)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, tlogproof.ErrCheckpointBehind) {
+			t.Fatalf("authorised proof: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if _, err := svc.Proof(ctx, receipt.Index, false); !errors.Is(err, repository.ErrEntryNotFound) {
+		t.Fatalf("public proof: %v", err)
 	}
 }
