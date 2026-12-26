@@ -12,20 +12,23 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/thelemail/keylog/internal/entity"
+	"github.com/thelemail/keylog/internal/handler/http/auth"
 	"github.com/thelemail/keylog/internal/repository"
 	"github.com/thelemail/keylog/internal/service"
 	"github.com/thelemail/keylog/pkg/tlogproof"
 )
 
 type Handler struct {
-	svc   service.Log
-	files http.Handler
+	svc    service.Log
+	files  http.Handler
+	tokens auth.Tokens
 }
 
-func New(svc service.Log, logPath string) *Handler {
+func New(svc service.Log, logPath string, tokens auth.Tokens) *Handler {
 	return &Handler{
-		svc:   svc,
-		files: http.FileServer(http.Dir(logPath)),
+		svc:    svc,
+		files:  http.FileServer(http.Dir(logPath)),
+		tokens: tokens,
 	}
 }
 
@@ -53,7 +56,7 @@ func (h *Handler) proof(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "index must be a non-negative integer", http.StatusBadRequest)
 		return
 	}
-	proof, err := h.svc.Proof(r.Context(), index)
+	proof, err := h.svc.Proof(r.Context(), index, h.tokens.Authorised(r))
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrEntryNotFound), errors.Is(err, tlogproof.ErrCheckpointBehind):
@@ -69,7 +72,7 @@ func (h *Handler) proof(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	_, _ = w.Write(proof)
+	_, _ = w.Write(proof) //nolint:gosec
 }
 
 type monitorEntry struct {
@@ -91,7 +94,7 @@ func (h *Handler) monitor(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "label is required", http.StatusBadRequest)
 		return
 	}
-	history, err := h.svc.History(r.Context(), label)
+	history, err := h.svc.History(r.Context(), label, h.tokens.Authorised(r))
 	if err != nil {
 		if errors.Is(err, entity.ErrEntryNotFound) {
 			http.NotFound(w, r)

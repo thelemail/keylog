@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/thelemail/keylog/internal/config"
+	"github.com/thelemail/keylog/internal/handler/http/auth"
 	healthhandler "github.com/thelemail/keylog/internal/handler/http/health"
 	loghandler "github.com/thelemail/keylog/internal/handler/http/log"
 	"github.com/thelemail/keylog/internal/handler/http/middleware"
@@ -130,8 +131,9 @@ func NewServer(app *App) *Server {
 		r.Handle("/.well-known/*", http.StripPrefix("/.well-known/", http.FileServer(http.Dir(cfg.HTTP.WellKnownPath))))
 	}
 
-	loghandler.New(app.Service, cfg.Log.Path).Mount(r)
-	submithandler.New(app.Service, cfg.Submit.Tokens, cfg.Submit.MaxBodyBytes).Mount(r)
+	tokens := auth.NewTokens(cfg.Submit.Tokens)
+	loghandler.New(app.Service, cfg.Log.Path, tokens).Mount(r)
+	submithandler.New(app.Service, tokens, cfg.Submit.MaxBodyBytes).Mount(r)
 
 	interval := cfg.Log.SweepInterval
 	if interval <= 0 {

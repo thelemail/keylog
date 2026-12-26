@@ -63,6 +63,7 @@ func (s *srv) Submit(ctx context.Context, in entity.Submission) (entity.Receipt,
 		Metadata:    in.Metadata,
 		VRFProof:    pi,
 		SubmittedAt: s.clock().UTC(),
+		Restricted:  entity.RestrictedLabel(in.Label),
 	})
 	if err != nil {
 		return entity.Receipt{}, fmt.Errorf("submit: %w", err)
@@ -96,13 +97,16 @@ func (s *srv) SweepPending(ctx context.Context) (int, error) {
 	return appended, nil
 }
 
-func (s *srv) Proof(ctx context.Context, index int64) ([]byte, error) {
+func (s *srv) Proof(ctx context.Context, index int64, includeRestricted bool) ([]byte, error) {
 	if s.proofs == nil {
 		return nil, entity.ErrProofsUnavailable
 	}
 	entry, err := s.entries.GetByIndex(ctx, index)
 	if err != nil {
 		return nil, fmt.Errorf("proof: %w", err)
+	}
+	if entry.Restricted && !includeRestricted {
+		return nil, fmt.Errorf("proof: %w", repository.ErrEntryNotFound)
 	}
 	proof, err := s.proofs.Build(ctx, index, entry.Leaf, entry.VRFProof)
 	if err != nil {
@@ -111,7 +115,10 @@ func (s *srv) Proof(ctx context.Context, index int64) ([]byte, error) {
 	return proof, nil
 }
 
-func (s *srv) History(ctx context.Context, label string) (entity.History, error) {
+func (s *srv) History(ctx context.Context, label string, includeRestricted bool) (entity.History, error) {
+	if entity.RestrictedLabel(label) && !includeRestricted {
+		return entity.History{}, entity.ErrEntryNotFound
+	}
 	entries, err := s.entries.ListByLabelHash(ctx, trusttlog.LabelHash(label))
 	if err != nil {
 		return entity.History{}, fmt.Errorf("history: %w", err)

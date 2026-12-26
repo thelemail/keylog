@@ -1,38 +1,28 @@
 package submit
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 
 	"github.com/thelemail/keylog/internal/entity"
+	"github.com/thelemail/keylog/internal/handler/http/auth"
 	"github.com/thelemail/keylog/internal/service"
 )
 
 type Handler struct {
 	svc          service.Log
-	tokens       [][32]byte
+	tokens       auth.Tokens
 	maxBodyBytes int64
 }
 
-func New(svc service.Log, tokens []string, maxBodyBytes int64) *Handler {
-	h := &Handler{svc: svc, maxBodyBytes: maxBodyBytes}
-	for _, t := range tokens {
-		t = strings.TrimSpace(t)
-		if t == "" {
-			continue
-		}
-		h.tokens = append(h.tokens, sha256.Sum256([]byte(t)))
-	}
-	return h
+func New(svc service.Log, tokens auth.Tokens, maxBodyBytes int64) *Handler {
+	return &Handler{svc: svc, tokens: tokens, maxBodyBytes: maxBodyBytes}
 }
 
 func (h *Handler) Mount(r chi.Router) {
@@ -53,7 +43,7 @@ type response struct {
 }
 
 func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
-	if !h.authorised(r) {
+	if !h.tokens.Authorised(r) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -86,17 +76,4 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
 		VRFProof:  receipt.VRFProof,
 		Duplicate: receipt.Duplicate,
 	})
-}
-
-func (h *Handler) authorised(r *http.Request) bool {
-	presented, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok {
-		return false
-	}
-	sum := sha256.Sum256([]byte(strings.TrimSpace(presented)))
-	match := 0
-	for _, known := range h.tokens {
-		match |= subtle.ConstantTimeCompare(sum[:], known[:])
-	}
-	return match == 1
 }

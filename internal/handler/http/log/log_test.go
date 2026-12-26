@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/thelemail/keylog/internal/entity"
+	"github.com/thelemail/keylog/internal/handler/http/auth"
 	"github.com/thelemail/keylog/internal/repository"
 	"github.com/thelemail/keylog/pkg/tlogproof"
 )
@@ -23,6 +24,7 @@ type stubService struct {
 	err      error
 	proof    []byte
 	proofErr error
+	hidden   bool
 }
 
 func (s *stubService) Submit(context.Context, entity.Submission) (entity.Receipt, error) {
@@ -31,7 +33,10 @@ func (s *stubService) Submit(context.Context, entity.Submission) (entity.Receipt
 
 func (s *stubService) SweepPending(context.Context) (int, error) { return 0, nil }
 
-func (s *stubService) Proof(_ context.Context, index int64) ([]byte, error) {
+func (s *stubService) Proof(_ context.Context, index int64, includeRestricted bool) ([]byte, error) {
+	if s.hidden && !includeRestricted {
+		return nil, repository.ErrEntryNotFound
+	}
 	if s.proofErr != nil {
 		return nil, s.proofErr
 	}
@@ -41,7 +46,10 @@ func (s *stubService) Proof(_ context.Context, index int64) ([]byte, error) {
 	return s.proof, nil
 }
 
-func (s *stubService) History(_ context.Context, label string) (entity.History, error) {
+func (s *stubService) History(_ context.Context, label string, includeRestricted bool) (entity.History, error) {
+	if s.hidden && !includeRestricted {
+		return entity.History{}, entity.ErrEntryNotFound
+	}
 	if s.err != nil {
 		return entity.History{}, s.err
 	}
@@ -64,7 +72,7 @@ func newTestServer(t *testing.T, svc *stubService) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	r := chi.NewRouter()
-	New(svc, dir).Mount(r)
+	New(svc, dir, auth.NewTokens([]string{"correct-token"})).Mount(r)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return srv, dir
@@ -199,5 +207,29 @@ func TestProofReports404WhileTheCheckpointIsBehind(t *testing.T) {
 
 	if resp := get(t, srv.URL+"/proof?index=7"); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestRestrictedEntriesNeedTheSubmitToken(t *testing.T) {
+	srv, _ := newTestServer(t, &stubService{proof: []byte("proof"), history: entity.History{Label: "account-state/a"}, hidden: true})
+
+	for _, path := range []string{"/proof?index=7", "/monitor?label=account-state/a"} {
+		for token, want := range map[string]int{"": http.StatusNotFound, "wrong-token": http.StatusNotFound, "correct-token": http.StatusOK} {
+			req, err := http.NewRequest(http.MethodGet, srv.URL+path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if token != "" {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			if resp.StatusCode != want {
+				t.Fatalf("%s with token %q: status = %d, want %d", path, token, resp.StatusCode, want)
+			}
+		}
 	}
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/thelemail/keylog/internal/repository"
 )
 
-const columns = `label_hash, leaf, record, metadata, vrf_proof, log_index, submitted_at, included_at`
+const columns = `label_hash, leaf, record, metadata, vrf_proof, log_index, submitted_at, included_at, restricted`
 
 type repo struct {
 	db *postgres.Client
@@ -24,10 +24,10 @@ func New(db *postgres.Client) repository.Entries {
 
 func (r *repo) Claim(ctx context.Context, e entity.Entry) (entity.Entry, bool, error) {
 	const q = `
-INSERT INTO entries (label_hash, leaf, record, metadata, vrf_proof, submitted_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO entries (label_hash, leaf, record, metadata, vrf_proof, submitted_at, restricted)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 ON CONFLICT (leaf) DO NOTHING`
-	res, err := r.db.Querier(ctx).ExecContext(ctx, q, e.LabelHash, e.Leaf, e.Record, e.Metadata, e.VRFProof, e.SubmittedAt)
+	res, err := r.db.Querier(ctx).ExecContext(ctx, q, e.LabelHash, e.Leaf, e.Record, e.Metadata, e.VRFProof, e.SubmittedAt, e.Restricted)
 	if err != nil {
 		return entity.Entry{}, false, fmt.Errorf("entries claim: %w", err)
 	}
@@ -97,14 +97,14 @@ func (r *repo) Count(ctx context.Context) (int64, error) {
 
 func (r *repo) Import(ctx context.Context, batch []entity.Entry) (int, error) {
 	const q = `
-INSERT INTO entries (label_hash, leaf, record, metadata, vrf_proof, log_index, submitted_at, included_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO entries (label_hash, leaf, record, metadata, vrf_proof, log_index, submitted_at, included_at, restricted)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (leaf) DO NOTHING`
 	imported := 0
 	err := r.db.WithTx(ctx, func(ctx context.Context) error {
 		for _, e := range batch {
 			res, err := r.db.Querier(ctx).ExecContext(ctx, q,
-				e.LabelHash, e.Leaf, e.Record, e.Metadata, e.VRFProof, e.Index, e.SubmittedAt, e.IncludedAt)
+				e.LabelHash, e.Leaf, e.Record, e.Metadata, e.VRFProof, e.Index, e.SubmittedAt, e.IncludedAt, e.Restricted)
 			if err != nil {
 				return fmt.Errorf("entries import leaf %x: %w", e.Leaf, err)
 			}
@@ -148,7 +148,7 @@ func scan(s scanner) (entity.Entry, error) {
 	var metadata, vrfProof []byte
 	var index sql.NullInt64
 	var includedAt sql.NullTime
-	if err := s.Scan(&e.LabelHash, &e.Leaf, &e.Record, &metadata, &vrfProof, &index, &e.SubmittedAt, &includedAt); err != nil {
+	if err := s.Scan(&e.LabelHash, &e.Leaf, &e.Record, &metadata, &vrfProof, &index, &e.SubmittedAt, &includedAt, &e.Restricted); err != nil {
 		return entity.Entry{}, err
 	}
 	e.Metadata = metadata
