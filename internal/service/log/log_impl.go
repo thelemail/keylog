@@ -115,6 +115,14 @@ func (s *srv) Proof(ctx context.Context, index int64, includeRestricted bool) ([
 	return proof, nil
 }
 
+func (s *srv) LabelProof(label string) ([]byte, error) {
+	if s.vrfKey == nil {
+		return nil, entity.ErrProofsUnavailable
+	}
+	pi, _ := s.vrfKey.Prove([]byte(label))
+	return pi, nil
+}
+
 func (s *srv) History(ctx context.Context, label string, includeRestricted bool) (entity.History, error) {
 	if entity.RestrictedLabel(label) && !includeRestricted {
 		return entity.History{}, entity.ErrEntryNotFound
