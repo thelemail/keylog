@@ -69,6 +69,7 @@ func newRootCmd() *cobra.Command {
 		newMigrateCmd(),
 		newImportCmd(),
 		newFixturesCmd(),
+		newHandoffCmd(),
 		newVersionCmd(),
 	)
 	return root
