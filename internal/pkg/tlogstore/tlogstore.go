@@ -40,6 +40,7 @@ func New(ctx context.Context, cfg config.Log) (*Log, error) {
 		WithCheckpointSigner(signer).
 		WithBatching(1, tessera.DefaultBatchMaxAge).
 		WithCheckpointInterval(cfg.CheckpointInterval).
+		WithCheckpointRepublishInterval(cfg.RepublishInterval).
 		WithAntispam(1024, nil)
 	if cfg.WitnessPolicyPath != "" {
 		policy, err := os.ReadFile(cfg.WitnessPolicyPath)

@@ -38,6 +38,7 @@ func testConfig(t *testing.T) config.Log {
 		NoteKeyPath:        keyPath,
 		NoteVerifierKey:    vkey,
 		CheckpointInterval: 100 * time.Millisecond,
+		RepublishInterval:  time.Minute,
 		MaxCosignatureAge:  24 * time.Hour,
 	}
 }
@@ -130,5 +131,39 @@ func TestAppendAndVerifyCheckpoint(t *testing.T) {
 	}
 	if _, err := builder.Build(ctx, checkpoint.N, leaf, nil); err == nil {
 		t.Fatal("built a proof for an index the checkpoint does not cover")
+	}
+}
+
+func TestIdleCheckpointIsRepublished(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	cfg := testConfig(t)
+	cfg.RepublishInterval = 200 * time.Millisecond
+	log, err := New(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := log.Shutdown(context.Background()); err != nil {
+			t.Errorf("shutdown: %v", err)
+		}
+	}()
+	if _, _, err := log.Append(ctx, make([]byte, 96)); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(cfg.Path, "checkpoint")
+	var published []time.Time
+	for len(published) < 3 {
+		if info, err := os.Stat(path); err == nil {
+			if n := len(published); n == 0 || info.ModTime().After(published[n-1]) {
+				published = append(published, info.ModTime())
+			}
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("checkpoint was published %d times", len(published))
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
