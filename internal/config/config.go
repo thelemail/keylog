@@ -33,17 +33,19 @@ type HTTP struct {
 }
 
 type Log struct {
-	Path               string        `env:"KEYLOG_LOG_PATH"               envDefault:"./dev-log"`
-	Origin             string        `env:"KEYLOG_ORIGIN,required"`
-	NoteKeyPath        string        `env:"KEYLOG_NOTE_KEY_PATH"`
-	NoteVerifierKey    string        `env:"KEYLOG_NOTE_VERIFIER_KEY"`
-	VRFKeyPath         string        `env:"KEYLOG_VRF_KEY_PATH"`
-	WitnessPolicyPath  string        `env:"KEYLOG_WITNESS_POLICY_PATH"`
-	CheckpointInterval time.Duration `env:"KEYLOG_CHECKPOINT_INTERVAL"    envDefault:"1s"`
-	MaxCosignatureAge  time.Duration `env:"KEYLOG_MAX_COSIGNATURE_AGE"    envDefault:"24h"`
-	IntegrationTimeout time.Duration `env:"KEYLOG_INTEGRATION_TIMEOUT"    envDefault:"30s"`
-	SweepInterval      time.Duration `env:"KEYLOG_SWEEP_INTERVAL"         envDefault:"1s"`
-	SweepBatch         int           `env:"KEYLOG_SWEEP_BATCH"            envDefault:"64"`
+	Path                 string        `env:"KEYLOG_LOG_PATH"               envDefault:"./dev-log"`
+	Origin               string        `env:"KEYLOG_ORIGIN,required"`
+	NoteKeyPath          string        `env:"KEYLOG_NOTE_KEY_PATH"`
+	NoteVerifierKey      string        `env:"KEYLOG_NOTE_VERIFIER_KEY"`
+	VRFKeyPath           string        `env:"KEYLOG_VRF_KEY_PATH"`
+	WitnessPolicyPath    string        `env:"KEYLOG_WITNESS_POLICY_PATH"`
+	CheckpointInterval   time.Duration `env:"KEYLOG_CHECKPOINT_INTERVAL"    envDefault:"1s"`
+	RepublishInterval    time.Duration `env:"KEYLOG_CHECKPOINT_REPUBLISH_INTERVAL" envDefault:"2m"`
+	MaxCosignatureAge    time.Duration `env:"KEYLOG_MAX_COSIGNATURE_AGE"    envDefault:"24h"`
+	HealthCosignatureAge time.Duration `env:"KEYLOG_HEALTH_COSIGNATURE_AGE" envDefault:"8m"`
+	IntegrationTimeout   time.Duration `env:"KEYLOG_INTEGRATION_TIMEOUT"    envDefault:"30s"`
+	SweepInterval        time.Duration `env:"KEYLOG_SWEEP_INTERVAL"         envDefault:"1s"`
+	SweepBatch           int           `env:"KEYLOG_SWEEP_BATCH"            envDefault:"64"`
 }
 
 type Submit struct {

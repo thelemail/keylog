@@ -37,6 +37,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r.Get("/tile/*", h.serveFile)
 	r.Get("/proof", h.proof)
 	r.Get("/monitor", h.monitor)
+	r.Get("/label-proof", h.labelProof)
 }
 
 func (h *Handler) serveFile(w http.ResponseWriter, r *http.Request) {
@@ -73,6 +74,30 @@ func (h *Handler) proof(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	_, _ = w.Write(proof) //nolint:gosec
+}
+
+func (h *Handler) labelProof(w http.ResponseWriter, r *http.Request) {
+	if !h.tokens.Authorised(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	label := strings.TrimSpace(r.URL.Query().Get("label"))
+	if label == "" {
+		http.Error(w, "label is required", http.StatusBadRequest)
+		return
+	}
+	proof, err := h.svc.LabelProof(label)
+	if err != nil {
+		http.Error(w, "proofs unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(labelProofResponse{VRFProof: proof})
+}
+
+type labelProofResponse struct {
+	VRFProof []byte `json:"vrfProof"`
 }
 
 type monitorEntry struct {

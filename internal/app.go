@@ -12,6 +12,7 @@ import (
 
 	"filippo.io/torchwood"
 	"github.com/go-chi/chi/v5"
+	trusttlog "github.com/thelemail/trust/tlog"
 
 	"github.com/thelemail/keylog/internal/config"
 	"github.com/thelemail/keylog/internal/handler/http/auth"
@@ -123,8 +124,9 @@ func NewServer(app *App) *Server {
 	r.Get("/healthz", ok)
 	r.Get("/readyz", ok)
 	healthhandler.New(healthTimeout, map[string]healthhandler.Check{
-		"database": app.DB.PingContext,
-		"tiles":    checkpointReadable(cfg.Log.Path),
+		"database":     app.DB.PingContext,
+		"tiles":        checkpointReadable(cfg.Log.Path),
+		"cosignatures": cosignaturesFresh(cfg.Log),
 	}).Mount(r)
 
 	if cfg.HTTP.WellKnownPath != "" {
@@ -197,6 +199,24 @@ func (s *Server) sweepLoop(ctx context.Context) {
 func ok(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain")
 	_, _ = w.Write([]byte("ok"))
+}
+
+func cosignaturesFresh(cfg config.Log) healthhandler.Check {
+	path := filepath.Join(cfg.Path, "checkpoint")
+	policyCfg := tlogstore.PolicyConfig(cfg)
+	policyCfg.MaxCosignatureAge = cfg.HealthCosignatureAge
+	return func(context.Context) error {
+		policy, err := tlogproof.NewPolicy(policyCfg)
+		if err != nil {
+			return err
+		}
+		signed, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		_, err = trusttlog.VerifyCheckpoint(signed, policy, time.Now())
+		return err
+	}
 }
 
 func checkpointReadable(dir string) healthhandler.Check {

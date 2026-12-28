@@ -29,6 +29,8 @@ func (s *stubService) SweepPending(context.Context) (int, error) { return 0, nil
 
 func (s *stubService) Proof(context.Context, int64, bool) ([]byte, error) { return nil, nil }
 
+func (s *stubService) LabelProof(label string) ([]byte, error) { return []byte("pi " + label), nil }
+
 func (s *stubService) History(context.Context, string, bool) (entity.History, error) {
 	return entity.History{}, entity.ErrEntryNotFound
 }
