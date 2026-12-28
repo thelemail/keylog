@@ -45,6 +45,7 @@ type Log struct {
 	HealthCosignatureAge time.Duration `env:"KEYLOG_HEALTH_COSIGNATURE_AGE" envDefault:"8m"`
 	IntegrationTimeout   time.Duration `env:"KEYLOG_INTEGRATION_TIMEOUT"    envDefault:"30s"`
 	SweepInterval        time.Duration `env:"KEYLOG_SWEEP_INTERVAL"         envDefault:"1s"`
+	Closed               bool          `env:"KEYLOG_CLOSED"                 envDefault:"false"`
 	SweepBatch           int           `env:"KEYLOG_SWEEP_BATCH"            envDefault:"64"`
 }
 

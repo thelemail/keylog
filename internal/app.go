@@ -69,6 +69,11 @@ func NewApp(ctx context.Context, cfg config.Config, withAppender bool) (*App, fu
 		cleanup()
 		return nil, nil, err
 	}
+	if cfg.Log.Closed {
+		app.VRFKey = key
+		app.Service = logsvc.New(app.Entries, nil, proofs, key, cfg.Log, time.Now)
+		return app, cleanup, nil
+	}
 	log, err := tlogstore.New(ctx, cfg.Log)
 	if err != nil {
 		cleanup()
@@ -88,7 +93,11 @@ func NewApp(ctx context.Context, cfg config.Config, withAppender bool) (*App, fu
 }
 
 func newProofBuilder(cfg config.Log) (*tlogproof.Builder, error) {
-	policy, err := tlogproof.NewPolicy(tlogstore.PolicyConfig(cfg))
+	policyCfg := tlogstore.PolicyConfig(cfg)
+	if cfg.Closed {
+		policyCfg.MaxCosignatureAge = closedCosignatureAge
+	}
+	policy, err := tlogproof.NewPolicy(policyCfg)
 	if err != nil {
 		return nil, err
 	}
@@ -105,11 +114,15 @@ func newProofBuilder(cfg config.Log) (*tlogproof.Builder, error) {
 	})
 }
 
-const healthTimeout = 2 * time.Second
+const (
+	healthTimeout        = 2 * time.Second
+	closedCosignatureAge = 100 * 365 * 24 * time.Hour
+)
 
 type Server struct {
 	srv           *http.Server
 	svc           service.Log
+	closed        bool
 	sweepInterval time.Duration
 	shutdown      time.Duration
 }
@@ -123,11 +136,14 @@ func NewServer(app *App) *Server {
 
 	r.Get("/healthz", ok)
 	r.Get("/readyz", ok)
-	healthhandler.New(healthTimeout, map[string]healthhandler.Check{
-		"database":     app.DB.PingContext,
-		"tiles":        checkpointReadable(cfg.Log.Path),
-		"cosignatures": cosignaturesFresh(cfg.Log),
-	}).Mount(r)
+	checks := map[string]healthhandler.Check{
+		"database": app.DB.PingContext,
+		"tiles":    checkpointReadable(cfg.Log.Path),
+	}
+	if !cfg.Log.Closed {
+		checks["cosignatures"] = cosignaturesFresh(cfg.Log)
+	}
+	healthhandler.New(healthTimeout, checks).Mount(r)
 
 	if cfg.HTTP.WellKnownPath != "" {
 		r.Handle("/.well-known/*", http.StripPrefix("/.well-known/", http.FileServer(http.Dir(cfg.HTTP.WellKnownPath))))
@@ -135,7 +151,9 @@ func NewServer(app *App) *Server {
 
 	tokens := auth.NewTokens(cfg.Submit.Tokens)
 	loghandler.New(app.Service, cfg.Log.Path, tokens).Mount(r)
-	submithandler.New(app.Service, tokens, cfg.Submit.MaxBodyBytes).Mount(r)
+	if !cfg.Log.Closed {
+		submithandler.New(app.Service, tokens, cfg.Submit.MaxBodyBytes).Mount(r)
+	}
 
 	interval := cfg.Log.SweepInterval
 	if interval <= 0 {
@@ -149,6 +167,7 @@ func NewServer(app *App) *Server {
 			WriteTimeout: cfg.HTTP.WriteTimeout,
 		},
 		svc:           app.Service,
+		closed:        cfg.Log.Closed,
 		sweepInterval: interval,
 		shutdown:      cfg.HTTP.ShutdownTimeout,
 	}
@@ -164,7 +183,9 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 		close(errCh)
 	}()
-	go s.sweepLoop(ctx)
+	if !s.closed {
+		go s.sweepLoop(ctx)
+	}
 
 	select {
 	case err := <-errCh:
